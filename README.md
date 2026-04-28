@@ -6,17 +6,52 @@ The official Helm Charts can be found in the official repository:
 <https://github.com/ovn-kubernetes/ovn-kubernetes/tree/master/helm/ovn-kubernetes>. 
 This repository focuses on providing a simpler chart with instructions to simplify the deployment of the ovn-kubernetes CNI on [Canonical k8s](https://github.com/canonical/k8s-snap).
 
-## Node Configuration
+## Install ovn-kubernetes CNI
 
-Before installing the ovn-kubernetes CNI, some configurations are required on the Kubernetes nodes.
+1. Label the node to set `k8s.ovn.org/zone-name` equal to its node name.
+    ```bash
+    nodename=$(kubectl get nodes -o json | jq -r .items[0].metadata.name)
+    kubectl label node --overwrite $nodename k8s.ovn.org/zone-name=$nodename
+    ```
+
+2. Create the `ovn-kubernetes` namespace:
+    ```bash
+    kubectl create ns ovn-kubernetes
+    ```
+
+3. Install the chart.
+   While the `ovn-kubernetes` chart provides numerous configurations, only the
+   API server URL is mandatory to deploy it successfully.
+
+    ```bash
+    helm install -n ovn-kubernetes ovn-kubernetes . --set k8sAPIServer=https://<API_SERVER_IP>:6443
+    ```
+
+### OVS in k8s
+
+The OVS service is by default provided as part of the OVN-Kubernetes CNI and it
+runs in one of its pods. When the `ovnkube-node` pod starts, it creates an OVS
+bridge and moves IP addresses and routes from the main underlying interface on
+this bridge. 
+
+**NOTE:** When DNS is directly attached to the physical interface, and there is
+no global DNS configured, the newly created bridge won't be able to resolve DNS.
+Providing a global DNS can solve this problem:
+```shell
+$ cat /etc/systemd/resolved.conf
+[Resolve]
+DNS=8.8.8.8
+```
+
+### OVS on Host
+
+It's possible to prepare an OVS bridge directly on the host for OVN-Kubernetes to use.
 
 1. Define an OVS bridge for the interface used for the cluster, for example using `netplan`:
 
     ```yaml
     network:
         ethernets:
-            eth0:
-                dhcp4: true
             eth1:
                 dhcp4: false
         bridges:
@@ -43,23 +78,9 @@ Before installing the ovn-kubernetes CNI, some configurations are required on th
     sudo ovs-vsctl br-set-external-id br0 bridge-id br0 -- br-set-external-id br0 bridge-uplink enp8s0
     ```
 
-3. Label the node to use its hostname as `zone-name`:
+3. Update the chart values to disable `ovs-node`
 
-    ```bash
-    nodename=$(kubectl get nodes -o json | jq -r .items[0].metadata.name)
-    kubectl label node --overwrite $nodename k8s.ovn.org/zone-name=$nodename
-    ```
-
-4. Create the `ovn-kubernetes` namespace:
-
-    ```bash
-    kubectl create ns ovn-kubernetes
-    ```
-
-## Install ovn-kubernetes CNI
-
-While the `ovn-kubernetes` chart provides numerous configurations, this chart can be deployed by simply providing the API server URL.
-
-```bash
-helm install -n ovn-kubernetes ovn-kubernetes . --set k8sAPIServer=https://<API_SERVER_IP>:6443
-```
+    ````yaml
+    tags:
+        ovs-node: false
+    ````
