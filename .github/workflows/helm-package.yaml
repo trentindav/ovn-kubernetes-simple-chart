@@ -5,7 +5,7 @@ on:
     tags:
       - 'v*.*.*'
     paths:
-      - 'helm/ovn-kubernetes-simple-chart/**'
+      - 'helm/ovn-kubernetes/**'
   
   workflow_dispatch:
 
@@ -25,7 +25,7 @@ jobs:
         id: set-variables
         run: |
           echo "REPOSITORY=ghcr.io/$(echo ${{ github.repository }} | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
-          echo "VERSION=$(yq -r .version ./helm/ovn-kubernetes-simple-chart/Chart.yaml)" >> "$GITHUB_OUTPUT"          
+          echo "VERSION=$(yq -r .version ./helm/ovn-kubernetes/Chart.yaml)" >> "$GITHUB_OUTPUT"          
 
       - name: Env variable output
         id: test-variables
@@ -42,5 +42,5 @@ jobs:
 
       - name: Package and push helm chart
         run: |
-          helm package ./helm/ovn-kubernetes-simple-chart --version ${{ steps.set-variables.outputs.VERSION }}
-          helm push ./ovn-kubernetes-simple-${{ steps.set-variables.outputs.VERSION }}.tgz oci://${{ steps.set-variables.outputs.REPOSITORY }}/charts
+          helm package ./helm/ovn-kubernetes --version ${{ steps.set-variables.outputs.VERSION }}
+          helm push ./ovn-kubernetes-${{ steps.set-variables.outputs.VERSION }}.tgz oci://${{ steps.set-variables.outputs.REPOSITORY }}/charts
